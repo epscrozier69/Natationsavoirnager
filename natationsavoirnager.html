@@ -23,6 +23,7 @@
   header h1{margin:0;font-size:1.35rem;font-weight:700;}
   header .sub{font-size:.8rem;opacity:.9;}
   .sync-box{display:flex;align-items:center;gap:10px;font-size:.8rem;}
+  .sync-daynum{background:rgba(255,255,255,.18);padding:3px 10px;border-radius:14px;font-size:.75rem;font-weight:600;}
   .sync-dot{width:9px;height:9px;border-radius:50%;background:#94a3b8;}
   .sync-dot.ok{background:#4ade80;}
   .sync-dot.bad{background:#f87171;}
@@ -325,6 +326,7 @@
     <div class="sub">Suivi partagé de la validation du savoir nager et du pass nautique</div>
   </div>
   <div class="sync-box">
+    <span class="sync-daynum" id="syncDayNum" title="Numéro de la synchronisation du jour"></span>
     <span class="sync-dot" id="syncDot"></span>
     <span id="syncLabel">Non configuré</span>
     <button class="icon-btn" id="btnRefresh" title="Rafraîchir">⟳ Rafraîchir</button>
@@ -425,6 +427,42 @@ function setSync(state, label){
   const dot = document.getElementById('syncDot');
   dot.className = 'sync-dot ' + state;
   document.getElementById('syncLabel').textContent = label;
+  if(state === 'ok') bumpSyncDayNum();
+}
+
+// Numéro de la synchro du jour (format JJ/MM/AAAA-N), affiché dans le bandeau
+// de titre : incrémenté à chaque synchronisation réussie, repart à 1 le jour
+// suivant. Purement local (localStorage), indépendant des données synchronisées.
+function bumpSyncDayNum(){
+  try{
+    const now = new Date();
+    const todayKey = String(now.getFullYear()) + String(now.getMonth()+1).padStart(2,'0') + String(now.getDate()).padStart(2,'0');
+    let data;
+    try{ data = JSON.parse(localStorage.getItem('nsn_sync_daynum') || 'null'); }catch(e){ data = null; }
+    if(!data || data.date !== todayKey) data = { date: todayKey, count: 0 };
+    data.count += 1;
+    localStorage.setItem('nsn_sync_daynum', JSON.stringify(data));
+    const dd = String(now.getDate()).padStart(2,'0');
+    const mm = String(now.getMonth()+1).padStart(2,'0');
+    const el = document.getElementById('syncDayNum');
+    if(el) el.textContent = dd + '/' + mm + '/' + now.getFullYear() + '-' + data.count;
+  }catch(e){ /* localStorage indisponible : pas bloquant */ }
+}
+
+// Affiche le compteur déjà enregistré aujourd'hui dès l'ouverture, avant même
+// la première synchronisation réussie de la session.
+function restoreSyncDayNum(){
+  try{
+    const now = new Date();
+    const todayKey = String(now.getFullYear()) + String(now.getMonth()+1).padStart(2,'0') + String(now.getDate()).padStart(2,'0');
+    const data = JSON.parse(localStorage.getItem('nsn_sync_daynum') || 'null');
+    if(data && data.date === todayKey){
+      const dd = String(now.getDate()).padStart(2,'0');
+      const mm = String(now.getMonth()+1).padStart(2,'0');
+      const el = document.getElementById('syncDayNum');
+      if(el) el.textContent = dd + '/' + mm + '/' + now.getFullYear() + '-' + data.count;
+    }
+  }catch(e){ /* localStorage indisponible : pas bloquant */ }
 }
 
 async function fetchWithTimeout(url, options={}, timeoutMs=15000){
@@ -1573,6 +1611,7 @@ function wireGlobalEvents(){
 
 document.addEventListener('DOMContentLoaded', ()=>{
   loadCache();
+  restoreSyncDayNum();
   initTabs();
   wireGlobalEvents();
   renderAll();
