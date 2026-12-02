@@ -92,6 +92,7 @@
   tbody tr:nth-child(even){background:#eef1f6;}
   tbody tr:hover{background:#dbeafe;}
   tbody tr.clickable{cursor:pointer;}
+  .name-link{cursor:pointer;color:#2563eb;text-decoration:underline;text-underline-offset:2px;}
 
   /* Colonnes Nom/Prénom figées (volet figé façon tableur) : repères toujours
      visibles en scrollant horizontalement une classe entière sur tablette.
@@ -826,6 +827,12 @@ function wireTable(container, tableId, columns, opts={}){
       });
     });
   }
+  container.querySelectorAll('[data-action="open"]').forEach(el=>{
+    el.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      openModal(el.dataset.id);
+    });
+  });
   container.querySelectorAll('[data-action="qcm"]').forEach(el=>{
     el.addEventListener('click', (e)=>{
       e.stopPropagation();
@@ -854,8 +861,8 @@ function uniqueValues(rows, key){
 function renderGeneral(){
   const panel = document.getElementById('panel-general');
   const columns = [
-    {key:'nom', label:'Nom', getValue:r=>r.nom, render:r=>firstWord(r.nom), cellTitle:r=>r.nom},
-    {key:'prenom', label:'Prénom', getValue:r=>r.prenom, cellTitle:r=>r.prenom},
+    {key:'nom', label:'Nom', getValue:r=>r.nom, render:r=>`<span class="name-link" data-action="open" data-id="${r.id}">${firstWord(r.nom)}</span>`, cellTitle:r=>r.nom},
+    {key:'prenom', label:'Prénom', getValue:r=>r.prenom, render:r=>`<span class="name-link" data-action="open" data-id="${r.id}">${r.prenom}</span>`, cellTitle:r=>r.prenom},
     {key:'classe', label:'Classe', getValue:r=>r.classe, filterType:'select', filterOptions:CLASSES},
     {key:'sexe', label:'Sexe', getValue:r=>r.sexe, render:r=>sexeBadge(r.sexe), filterType:'select', filterOptions:['F','G']},
     {key:'groupe', label:'Groupe', getValue:r=>r.groupe, render:r=>groupeBadge(r.groupe), filterType:'select', filterOptions:['Fort','Moyen','Non nageur']},
@@ -906,8 +913,8 @@ function renderClassTab(classe){
   const st = computeStats(rows);
 
   const columns = [
-    {key:'nom', label:'Nom', getValue:r=>r.nom, render:r=>firstWord(r.nom), cellTitle:r=>r.nom},
-    {key:'prenom', label:'Prénom', getValue:r=>r.prenom, cellTitle:r=>r.prenom},
+    {key:'nom', label:'Nom', getValue:r=>r.nom, render:r=>`<span class="name-link" data-action="open" data-id="${r.id}">${firstWord(r.nom)}</span>`, cellTitle:r=>r.nom},
+    {key:'prenom', label:'Prénom', getValue:r=>r.prenom, render:r=>`<span class="name-link" data-action="open" data-id="${r.id}">${r.prenom}</span>`, cellTitle:r=>r.prenom},
     {key:'sexe', label:'Sexe', getValue:r=>r.sexe, render:r=>sexeBadge(r.sexe), filterType:'select', filterOptions:['F','G']},
     {key:'groupe', label:'Groupe', getValue:r=>r.groupe, render:r=>groupeBadge(r.groupe), filterType:'select', filterOptions:['Fort','Moyen','Non nageur']},
     {key:'statut', label:'Statut', getValue:r=>r.statut, render:r=>statutBadge(r.statut), filterType:'select', filterOptions:uniqueValues(rows,'statut')},
@@ -946,9 +953,6 @@ function renderClassTab(classe){
     rowClickable:true,
     exportRows: ()=>filtered,
     exportName: 'eleves_' + classe + '.xlsx'
-  });
-  panel.querySelectorAll('[data-action="open"]').forEach(btn=>{
-    btn.addEventListener('click', (e)=>{ e.stopPropagation(); openModal(btn.dataset.id); });
   });
 }
 
