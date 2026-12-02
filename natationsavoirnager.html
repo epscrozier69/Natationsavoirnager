@@ -342,6 +342,7 @@
   <div class="panel" id="panel-6eme3"></div>
   <div class="panel" id="panel-6eme4"></div>
   <div class="panel" id="panel-stats"></div>
+  <div class="panel" id="panel-export"></div>
 </main>
 
 <!-- Modal saisie élève -->
@@ -754,6 +755,7 @@ const TAB_DEFS = [
   {id:'6eme3', label:'6ème3'},
   {id:'6eme4', label:'6ème4'},
   {id:'stats', label:'Statistiques'},
+  {id:'export', label:'📁 Export / Sauvegarde'},
 ];
 
 function initTabs(){
@@ -775,10 +777,12 @@ function renderAll(){
   renderGeneral();
   CLASSES.forEach(c=>renderClassTab(c));
   renderStats();
+  renderExportTab();
 }
 function renderCurrentTab(){
   if(currentTab==='general') renderGeneral();
   else if(currentTab==='stats') renderStats();
+  else if(currentTab==='export') renderExportTab();
   else renderClassTab(currentTab.replace('6eme','6ème'));
 }
 
@@ -916,24 +920,26 @@ function renderGeneral(){
     {key:'pn_resultat', label:'Pass nautique', getValue:r=>pnResultLabel(r), render:r=>pnResultBadge(r), filterType:'select', filterOptions:['Validé AVEC ceinture','Validé SANS ceinture','Non validé SANS CEINTURE','Non validé AVEC CEINTURE','Dispensé','Dispensé de natation']},
     {key:'actions', label:'', filterType:false, getValue:()=>'', render:r=>`<button class="btn danger small icon-only" data-action="delete" data-id="${r.id}" title="Supprimer">🗑️</button>`},
   ];
-  const {html, filtered} = buildTable('general', columns, STUDENTS, {rowClickable:false});
+  const {html} = buildTable('general', columns, STUDENTS, {rowClickable:false});
+  panel.innerHTML = `<div class="card">${html}</div>`;
+  wireTable(panel, 'general', columns, {rerender: renderGeneral});
+}
+
+/* ---- Export / Sauvegarde tab ---- */
+function renderExportTab(){
+  const panel = document.getElementById('panel-export');
   panel.innerHTML = `
     <div class="card">
       <div class="toolbar">
         <div class="left">
-          <button class="btn secondary" data-action="export" id="genExport">📊 Exporter Excel</button>
+          <button class="btn secondary" id="genExport">📊 Exporter Excel</button>
           <button class="btn ghost" id="genBackup">💾 Sauvegarder (.json)</button>
           <button class="btn ghost" id="genRestore">♻️ Restaurer (.json)</button>
           <input type="file" id="genRestoreInput" accept="application/json" style="display:none">
         </div>
       </div>
-      ${html}
     </div>`;
-  wireTable(panel, 'general', columns, {
-    rerender: renderGeneral,
-    exportRows: ()=>filtered,
-    exportName: '2026-2027 résultats savoir nager.xlsx'
-  });
+  document.getElementById('genExport').addEventListener('click', ()=> exportExcel(STUDENTS, '2026-2027 résultats savoir nager.xlsx'));
   document.getElementById('genBackup').addEventListener('click', backupJson);
   document.getElementById('genRestore').addEventListener('click', ()=> document.getElementById('genRestoreInput').click());
   document.getElementById('genRestoreInput').addEventListener('change', (e)=>{
