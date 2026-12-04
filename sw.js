@@ -1,7 +1,11 @@
-const CACHE_NAME = 'nsn-cache-v2';
+const CACHE_NAME = 'nsn-cache-v3';
 const APP_SHELL = [
   './natationsavoirnager.html',
-  'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
+  './manifest.webmanifest',
+  './vendor/xlsx.full.min.js',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-512-maskable.png',
 ];
 
 self.addEventListener('install', event => {
@@ -33,7 +37,7 @@ self.addEventListener('fetch', event => {
         const networkFetch = fetch(event.request).then(res => {
           if(res && res.ok) cache.put(event.request, res.clone());
           return res;
-        }).catch(() => cached);
+        }).catch(() => cached || (event.request.mode === 'navigate' ? cache.match('./natationsavoirnager.html') : undefined));
         return cached || networkFetch;
       })
     )
