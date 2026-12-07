@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nsn-cache-v3';
+const CACHE_NAME = 'nsn-cache-v4';
 const APP_SHELL = [
   './natationsavoirnager.html',
   './manifest.webmanifest',
@@ -10,8 +10,18 @@ const APP_SHELL = [
 
 self.addEventListener('install', event => {
   self.skipWaiting();
+  // Mise en cache fichier par fichier : un échec ponctuel (CDN GitHub Pages
+  // temporairement indisponible) sur une icône ne doit pas empêcher la mise
+  // en cache des autres fichiers (contrairement à cache.addAll, qui est
+  // tout-ou-rien et aurait laissé l'application sans aucun cache hors ligne).
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL).catch(()=>{}))
+    caches.open(CACHE_NAME).then(cache =>
+      Promise.all(APP_SHELL.map(url =>
+        fetch(url, { cache: 'reload' }).then(res => {
+          if(res && res.ok) return cache.put(url, res);
+        }).catch(() => {})
+      ))
+    )
   );
 });
 
