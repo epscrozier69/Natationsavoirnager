@@ -134,6 +134,24 @@
 
   .empty-state{padding:40px;text-align:center;color:var(--muted);}
 
+  /* ---- Onglet Général : fiches élève (au lieu d'un tableau à 15 colonnes,
+     peu lisible en liste sur tablette) ---- */
+  .student-filterbar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:end;}
+  .sf-field{display:flex;flex-direction:column;gap:2px;font-size:.68rem;color:var(--muted);font-weight:600;min-width:90px;}
+  .sf-field input, .sf-field select{padding:5px 6px;border:1px solid var(--line);border-radius:6px;font-size:.78rem;color:var(--ink);background:#fff;}
+  .student-sortbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);}
+  .student-count{font-size:.78rem;color:var(--muted);font-weight:600;align-self:center;margin-left:auto;}
+  .student-list{display:flex;flex-direction:column;gap:10px;}
+  .student-card{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px;}
+  .student-card-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .student-card-name{display:flex;align-items:baseline;gap:8px;font-size:1rem;font-weight:700;flex:1;min-width:160px;}
+  .student-card-classe{font-size:.72rem;color:var(--muted);font-weight:600;}
+  .student-card-badges{display:flex;gap:5px;flex-wrap:wrap;}
+  .student-card-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);}
+  .student-card-section-title{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);min-width:95px;}
+  .student-card-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .student-card-meta{font-size:.72rem;color:var(--muted);}
+
   .stats-title{text-align:center;margin-bottom:18px;}
   .stats-title h2{margin:0;font-size:1.7rem;letter-spacing:.04em;color:var(--ink,#111);}
   .stats-subtitle{font-size:1.05rem;color:var(--muted);margin-top:2px;}
@@ -284,6 +302,9 @@
     .table-wrap{max-height:58vh;}
     .chips{flex-wrap:wrap;}
     .chip{flex:1 1 calc(33% - 5px);min-width:80px;}
+    .sf-field{min-width:calc(50% - 5px);flex:1 1 calc(50% - 5px);}
+    .student-count{margin-left:0;}
+    .student-card-section-title{min-width:100%;}
   }
 
   /* ---- Export PDF de l'onglet Statistiques : A4 portrait, 1 page, mêmes
@@ -902,30 +923,125 @@ function uniqueValues(rows, key){
   return [...new Set(rows.map(r=>r[key]).filter(Boolean))].sort();
 }
 
-/* ---- Général tab ---- */
+/* ---- Général tab ----
+   Fiches élève (plutôt qu'un tableau à 15 colonnes peu lisible sur tablette) :
+   une carte par élève, avec filtres et tri au-dessus. */
+const GENERAL_FILTER_DEFS = [
+  {key:'nom', label:'Nom', type:'text', getValue:r=>r.nom},
+  {key:'prenom', label:'Prénom', type:'text', getValue:r=>r.prenom},
+  {key:'classe', label:'Classe', type:'select', getOptions:()=>CLASSES, getValue:r=>r.classe},
+  {key:'sexe', label:'Sexe', type:'select', getOptions:()=>['F','G'], getValue:r=>r.sexe},
+  {key:'groupe', label:'Groupe', type:'select', getOptions:()=>['Fort','Moyen','Non nageur'], getValue:r=>r.groupe},
+  {key:'statut', label:'Statut', type:'select', getOptions:()=>uniqueValues(STUDENTS,'statut'), getValue:r=>r.statut},
+  {key:'sn_qcm', label:'QCM SN', type:'select', getOptions:()=>['TB','S','F','I'], getValue:r=>r.sn_qcm},
+  {key:'sn_niveau', label:'Niveau SN', type:'select', getOptions:()=>['TB','S','Non réussi'], getValue:r=>r.sn_niveau},
+  {key:'sn_prof', label:'Prof SN', type:'select', getOptions:()=>PROFS, getValue:r=>r.sn_prof},
+  {key:'sn_resultat', label:'Savoir nager', type:'select', getOptions:()=>['ACQUIS','NON ACQUIS','Dispensé','Dispensé de natation'], getValue:r=>snResultLabel(r)},
+  {key:'pn_valide', label:'Pass Naut.', type:'select', getOptions:()=>['Oui','Non'], getValue:r=>r.pn_valide},
+  {key:'pn_prof', label:'Prof PN', type:'select', getOptions:()=>PROFS, getValue:r=>r.pn_prof},
+  {key:'pn_resultat', label:'Pass nautique', type:'select', getOptions:()=>['Validé AVEC ceinture','Validé SANS ceinture','Non validé SANS CEINTURE','Non validé AVEC CEINTURE','Dispensé','Dispensé de natation'], getValue:r=>pnResultLabel(r)},
+];
+const GENERAL_SORT_OPTIONS = [
+  {key:'nom', label:'Nom', getValue:r=>r.nom},
+  {key:'prenom', label:'Prénom', getValue:r=>r.prenom},
+  {key:'classe', label:'Classe', getValue:r=>r.classe},
+  {key:'groupe', label:'Groupe', getValue:r=>r.groupe},
+  {key:'sn_date', label:'Date SN', getValue:r=>r.sn_date||''},
+  {key:'pn_date', label:'Date PN', getValue:r=>r.pn_date||''},
+];
+
+function studentCardHtml(r){
+  const statutHtml = r.statut ? statutBadge(r.statut) : '';
+  return `
+    <div class="student-card">
+      <div class="student-card-head">
+        <div class="student-card-name">
+          <span class="name-link" data-action="open" data-id="${r.id}">${r.nom} ${r.prenom}</span>
+          <span class="student-card-classe">${r.classe||''}</span>
+        </div>
+        <div class="student-card-badges">${sexeBadge(r.sexe)}${groupeBadge(r.groupe)}${statutHtml}</div>
+        <button class="btn danger small icon-only" data-action="delete" data-id="${r.id}" title="Supprimer">🗑️</button>
+      </div>
+      <div class="student-card-row">
+        <span class="student-card-section-title">Savoir nager</span>
+        <div class="student-card-chips">
+          ${codeBadge(r.sn_qcm)}${niveauBadge(r.sn_niveau)}${snResultBadge(r)}
+          <span class="student-card-meta">${[fmtDate(r.sn_date), r.sn_prof].filter(Boolean).join(' · ')}</span>
+        </div>
+      </div>
+      <div class="student-card-row">
+        <span class="student-card-section-title">Pass nautique</span>
+        <div class="student-card-chips">
+          ${ouiNonBadge(r.pn_valide)}${pnResultBadge(r)}
+          <span class="student-card-meta">${[fmtDate(r.pn_date), r.pn_prof].filter(Boolean).join(' · ')}</span>
+        </div>
+      </div>
+    </div>`;
+}
+
 function renderGeneral(){
   const panel = document.getElementById('panel-general');
-  const columns = [
-    {key:'nom', label:'Nom', getValue:r=>r.nom, render:r=>`<span class="name-link" data-action="open" data-id="${r.id}">${firstWord(r.nom)}</span>`, cellTitle:r=>r.nom},
-    {key:'prenom', label:'Prénom', getValue:r=>r.prenom, render:r=>`<span class="name-link" data-action="open" data-id="${r.id}">${r.prenom}</span>`, cellTitle:r=>r.prenom},
-    {key:'classe', label:'Classe', getValue:r=>r.classe, filterType:'select', filterOptions:CLASSES},
-    {key:'sexe', label:'Sexe', getValue:r=>r.sexe, render:r=>sexeBadge(r.sexe), filterType:'select', filterOptions:['F','G']},
-    {key:'groupe', label:'Groupe', getValue:r=>r.groupe, render:r=>groupeBadge(r.groupe), filterType:'select', filterOptions:['Fort','Moyen','Non nageur']},
-    {key:'statut', label:'Statut', getValue:r=>r.statut, render:r=>statutBadge(r.statut), filterType:'select', filterOptions:uniqueValues(STUDENTS,'statut')},
-    {key:'sn_qcm', label:'QCM SN', getValue:r=>r.sn_qcm, render:r=>codeBadge(r.sn_qcm), filterType:'select', filterOptions:['TB','S','F','I']},
-    {key:'sn_niveau', label:'Niveau SN', getValue:r=>r.sn_niveau, render:r=>niveauBadge(r.sn_niveau), filterType:'select', filterOptions:['TB','S','Non réussi']},
-    {key:'sn_date', label:'Date SN', getValue:r=>r.sn_date, render:r=>fmtDate(r.sn_date)},
-    {key:'sn_prof', label:'Prof SN', getValue:r=>r.sn_prof, filterType:'select', filterOptions:PROFS},
-    {key:'sn_resultat', label:'Savoir nager', getValue:r=>snResultLabel(r), render:r=>snResultBadge(r), filterType:'select', filterOptions:['ACQUIS','NON ACQUIS','Dispensé','Dispensé de natation']},
-    {key:'pn_valide', label:'Pass Naut.', getValue:r=>r.pn_valide, render:r=>ouiNonBadge(r.pn_valide), filterType:'select', filterOptions:['Oui','Non']},
-    {key:'pn_date', label:'Date PN', getValue:r=>r.pn_date, render:r=>fmtDate(r.pn_date)},
-    {key:'pn_prof', label:'Prof PN', getValue:r=>r.pn_prof, filterType:'select', filterOptions:PROFS},
-    {key:'pn_resultat', label:'Pass nautique', getValue:r=>pnResultLabel(r), render:r=>pnResultBadge(r), filterType:'select', filterOptions:['Validé AVEC ceinture','Validé SANS ceinture','Non validé SANS CEINTURE','Non validé AVEC CEINTURE','Dispensé','Dispensé de natation']},
-    {key:'actions', label:'', filterType:false, getValue:()=>'', render:r=>`<button class="btn danger small icon-only" data-action="delete" data-id="${r.id}" title="Supprimer">🗑️</button>`},
-  ];
-  const {html} = buildTable('general', columns, STUDENTS, {rowClickable:false});
-  panel.innerHTML = `<div class="card">${html}</div>`;
-  wireTable(panel, 'general', columns, {rerender: renderGeneral});
+  if(!tableState['general']) tableState['general'] = {sortKey:'nom', sortDir:1, filters:{}};
+  const st = tableState['general'];
+
+  const filtered = STUDENTS.filter(r => GENERAL_FILTER_DEFS.every(f=>{
+    const val = st.filters[f.key];
+    if(!val) return true;
+    return String(f.getValue(r) ?? '').toLowerCase().includes(String(val).toLowerCase());
+  }));
+  const sortCol = GENERAL_SORT_OPTIONS.find(o=>o.key===st.sortKey) || GENERAL_SORT_OPTIONS[0];
+  filtered.sort((a,b)=> String(sortCol.getValue(a)).localeCompare(String(sortCol.getValue(b)), 'fr') * st.sortDir);
+
+  const filterBarHtml = GENERAL_FILTER_DEFS.map(f=>{
+    if(f.type==='select'){
+      const options = f.getOptions().map(o=>`<option value="${o}" ${st.filters[f.key]===o?'selected':''}>${o}</option>`).join('');
+      return `<label class="sf-field"><span>${f.label}</span><select data-filter-key="${f.key}"><option value="">Tous</option>${options}</select></label>`;
+    }
+    return `<label class="sf-field"><span>${f.label}</span><input type="text" data-filter-key="${f.key}" value="${st.filters[f.key]||''}" placeholder="Filtrer..."></label>`;
+  }).join('');
+
+  const sortBarHtml = `
+    <label class="sf-field"><span>Trier par</span>
+      <select id="genSortKey">${GENERAL_SORT_OPTIONS.map(o=>`<option value="${o.key}" ${st.sortKey===o.key?'selected':''}>${o.label}</option>`).join('')}</select>
+    </label>
+    <button class="btn ghost small" id="genSortDir">${st.sortDir===1?'▲ Croissant':'▼ Décroissant'}</button>
+    <button class="btn ghost small" id="genClearFilters">Effacer les filtres</button>
+    <span class="student-count">${filtered.length} / ${STUDENTS.length} élève(s)</span>`;
+
+  panel.innerHTML = `
+    <div class="card">
+      <div class="student-filterbar">${filterBarHtml}</div>
+      <div class="student-sortbar">${sortBarHtml}</div>
+    </div>
+    <div class="student-list">${filtered.length ? filtered.map(studentCardHtml).join('') : '<div class="empty-state">Aucun élève ne correspond.</div>'}</div>`;
+
+  panel.querySelectorAll('[data-filter-key]').forEach(el=>{
+    el.addEventListener(el.tagName==='SELECT' ? 'change':'input', ()=>{
+      st.filters[el.dataset.filterKey] = el.value;
+      renderGeneral();
+    });
+  });
+  document.getElementById('genSortKey').addEventListener('change', e=>{
+    st.sortKey = e.target.value;
+    renderGeneral();
+  });
+  document.getElementById('genSortDir').addEventListener('click', ()=>{
+    st.sortDir *= -1;
+    renderGeneral();
+  });
+  document.getElementById('genClearFilters').addEventListener('click', ()=>{
+    st.filters = {};
+    renderGeneral();
+  });
+  panel.querySelectorAll('[data-action="open"]').forEach(el=>{
+    el.addEventListener('click', ()=> openModal(el.dataset.id));
+  });
+  panel.querySelectorAll('[data-action="delete"]').forEach(btn=>{
+    btn.addEventListener('click', e=>{
+      e.stopPropagation();
+      deleteStudentPrompt(btn.dataset.id);
+    });
+  });
 }
 
 /* ---- Export / Sauvegarde tab ---- */
