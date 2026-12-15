@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nsn-cache-v5';
+const CACHE_NAME = 'nsn-cache-v6';
 const APP_SHELL = [
   './natationsavoirnager.html',
   './manifest.webmanifest',
